@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Nazilli Termal Karar Destek Sistemi</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#007bff">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.0/color-thief.umd.js"></script>
+
+<style>
+
+body{
+font-family:'Segoe UI',sans-serif;
+background-color:#f4f7f6;
+padding:15px;
+display:flex;
+flex-direction:column;
+align-items:center;
+}
+
+.container{
+background:white;
+padding:20px;
+border-radius:25px;
+box-shadow:0 10px 40px rgba(0,0,0,0.1);
+max-width:800px;
+width:100%;
+text-align:center;
+}
+
+.critical-note{
+background-color:#fff3cd;
+color:#856404;
+padding:12px;
+border-radius:10px;
+margin-bottom:20px;
+font-weight:bold;
+font-size:0.85em;
+}
+
+.input-group{
+display:flex;
+gap:8px;
+justify-content:center;
+margin-bottom:20px;
+align-items:center;
+flex-wrap:wrap;
+}
+
+input[type="number"]{
+width:60px;
+padding:8px;
+border-radius:5px;
+border:1px solid #ccc;
+text-align:center;
+}
+
+.btn-main{
+background-color:#007bff;
+color:white;
+padding:10px 20px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.btn-calc{
+background-color:#28a745;
+color:white;
+padding:10px 20px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.btn-main:hover,
+.btn-calc:hover{
+opacity:0.8;
+}
+
+#preview{
+width:100%;
+border-radius:15px;
+margin:20px 0;
+display:none;
+border:5px solid #eee;
+}
+
+.report{
+padding:25px;
+border-radius:15px;
+display:none;
+text-align:left;
+color:white;
+margin-top:20px;
+transition:0.5s;
+}
+
+.avg-temp{
+font-size:3em;
+font-weight:bold;
+display:block;
+border-bottom:2px solid rgba(255,255,255,0.3);
+padding-bottom:10px;
+}
+
+.color-suggestion{
+margin-top:15px;
+background:rgba(255,255,255,0.2);
+padding:10px;
+border-radius:8px;
+font-weight:bold;
+border:1px dashed white;
+}
+
+#data-table-container{
+display:none;
+margin-top:20px;
+background:#fff;
+padding:20px;
+border-radius:15px;
+box-shadow:0 5px 20px rgba(0,0,0,0.1);
+color:#333;
+text-align:left;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+
+th,td{
+border:1px solid #ddd;
+padding:10px;
+text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🏘️ Karbon Emisyonu Renk Analizi</h2>
+
+<div class="critical-note">
+⚠️ DİKKAT: Gökyüzünü kadraja almayın!
+</div>
+
+<div class="input-group">
+
+<label>❄️ Klima:</label>
+<input type="number" id="klimaSayisi" value="1">
+
+<label>⏰ Saat:</label>
+<input type="number" id="saat" value="8" step="0.5">
+
+<label>⚡ kW:</label>
+<input type="number" id="klimaKw" value="1.13" step="0.01">
+
+<button class="btn-calc" onclick="yenidenHesapla()">🔄 Hesapla</button>
+
+<button class="btn-main" onclick="toggleDataTable()">📊 Rapor</button>
+
+</div>
+
+<input type="file" id="upload" accept="image/*">
+
+<img id="preview">
+
+<div id="report" class="report"></div>
+
+<div id="data-table-container">
+
+<h3>📈 Enerji Analiz Tablosu</h3>
+
+<table>
+
+<tr>
+<th>Renk</th>
+<th>Isı Aralığı</th>
+<th>Kayıp</th>
+</tr>
+
+<tr>
+<td>Siyah</td>
+<td>50.4°C - 51.8°C</td>
+<td>%35</td>
+</tr>
+
+<tr>
+<td>Koyu Petrol</td>
+<td>45.0°C - 48.2°C</td>
+<td>%30</td>
+</tr>
+
+<tr>
+<td>Kiremit</td>
+<td>43.0°C - 47.7°C</td>
+<td>%28</td>
+</tr>
+
+<tr>
+<td>Gri</td>
+<td>35.5°C - 40.0°C</td>
+<td>%15</td>
+</tr>
+
+<tr>
+<td>Mor</td>
+<td>30.2°C - 34.2°C</td>
+<td>%10</td>
+</tr>
+
+<tr>
+<td>Beyaz</td>
+<td>16.4°C - 22.6°C</td>
+<td>%5</td>
+</tr>
+
+</table>
+
+</div>
+
+</div>
+
+<script>
+
+const upload=document.getElementById('upload')
+const preview=document.getElementById('preview')
+const report=document.getElementById('report')
+const colorThief=new ColorThief()
+
+let sonRgb=null
+
+function toggleDataTable(){
+
+const container=document.getElementById('data-table-container')
+
+container.style.display=
+container.style.display==='none'?'block':'none'
+
+}
+
+upload.addEventListener('change',function(e){
+
+const file=e.target.files[0]
+
+if(!file)return
+
+const reader=new FileReader()
+
+reader.onload=(event)=>{
+
+preview.src=event.target.result
+preview.style.display='block'
+
+preview.onload=()=>{
+
+sonRgb=colorThief.getColor(preview)
+
+analizEt(sonRgb)
+
+}
+
+}
+
+reader.readAsDataURL(file)
+
+})
+
+function yenidenHesapla(){
+
+if(sonRgb){
+
+analizEt(sonRgb)
+
+}else{
+
+alert("Önce bir fotoğraf yüklemelisin!")
+
+}
+
+}
+
+function analizEt(rgb){
+
+const[r,g,b]=rgb
+
+const parlaklik=(r+g+b)/3
+
+const klimaSayisi=document.getElementById('klimaSayisi').value
+const kw=document.getElementById('klimaKw').value
+const calismaSaati=document.getElementById('saat').value
+
+report.style.display='block'
+
+let minT,maxT,baslik,kayip,finalBg,isGood=false
+
+if(Math.abs(r-g)<20 && Math.abs(g-b)<20 && parlaklik>80 && parlaklik<185){
+
+minT=35.5
+maxT=40
+baslik="Gri Cephe"
+kayip=0.15
+finalBg="#8a8a8a"
+
+}
+
+else if(r>80 && b>80 && g<150){
+
+minT=30.2
+maxT=34.2
+baslik="Mor Cephe"
+kayip=0.10
+finalBg="#8e44ad"
+
+}
+
+else if(r>100 && r>g+40 && r>b+40){
+
+minT=43
+maxT=47.7
+baslik="Kiremit/Kahve Cephe"
+kayip=0.28
+finalBg="#83291e"
+
+}
+
+else if(parlaklik<85){
+
+if(g>r && b>r){
+
+minT=45
+maxT=48.2
+baslik="Koyu Petrol"
+kayip=0.30
+finalBg="#19575b"
+
+}else{
+
+minT=50.4
+maxT=51.8
+baslik="Siyah/Antrasit"
+kayip=0.35
+finalBg="#1a1a1a"
+
+}
+
+}
+
+else{
+
+minT=16.4
+maxT=22.6
+baslik="Açık Renk Cephe"
+kayip=0.05
+finalBg="#28a745"
+isGood=true
+
+}
+
+const ortalama=((minT+maxT)/2).toFixed(1)
+
+const gunlukKayıp=(klimaSayisi*kw*calismaSaati*kayip).toFixed(2)
+
+let oneriMetni=""
+
+if(isGood){
+
+oneriMetni="✅ Tebrikler! Bina renginiz Albedo etkisi için idealdir."
+
+}else{
+
+const serinRenkler=["Beyaz","Açık Mavi","Pastel Yeşil","Açık Gri"]
+
+oneriMetni="💡 Önerilen Serin Renk: "+serinRenkler[Math.floor(Math.random()*serinRenkler.length)]
+
+}
+
+report.style.backgroundColor=finalBg
+
+report.innerHTML=`
+<h3>🔍 ${baslik}</h3>
+<span class="avg-temp">${ortalama}°C</span>
+<p>💸 Enerji Kaybı: <b>${gunlukKayıp} kWh</b></p>
+<p>Verimlilik: %${(100-(kayip*100)).toFixed(0)}</p>
+<div class="color-suggestion">${oneriMetni}</div>
+`
+
+}
+
+if("serviceWorker" in navigator){
+
+navigator.serviceWorker.register("service-worker.js")
+
+}
+
+</script>
+
+</body>
+</html>
